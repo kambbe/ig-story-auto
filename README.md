@@ -43,7 +43,7 @@ Instagram グラフAPI（graph.instagram.com）でストーリー投稿
 | `src/post.mjs` | Instagram へストーリー投稿（2ステップ。1回で1枚） |
 | `src/refresh-token.mjs` | 長期トークンを延長（月次で自動実行） |
 | `backgrounds/` | 背景写真（jpg/png/webp/heic、日替わりで1枚選択） |
-| `.github/workflows/daily-story.yml` | 朝 JST 9:30 に投稿（定休日はスキップ）。`dry_run` で投稿せずに画像だけ確認できる |
+| `.github/workflows/daily-story.yml` | 朝 JST 10:30 に投稿（定休日はスキップ）。`dry_run` で投稿せずに画像だけ確認できる |
 | `.github/workflows/refresh-token.yml` | 毎月1日にトークンを自動更新 |
 
 ## ローカルで見た目を確認
@@ -201,8 +201,8 @@ GitHub の失敗通知をオンにしておくと安心。
 
 ## 時刻の正確さ（重要）
 
-GitHubの `schedule` cron は**数時間遅れることがある**（混雑時に発火が遅延）。朝の時刻にきっちり出したいなら、
-外部スケジューラ **cron-job.org** から `workflow_dispatch` を叩く構成にする（即時実行＝正確）。
+GitHub の定時実行は数時間遅れることがあり、予定から90分以上遅れた日は投稿しない作りなので、cron-job.org が無いとほとんど投稿されない。
+外部スケジューラ **cron-job.org** から `workflow_dispatch` を叩く構成にする（**必須**。即時実行＝正確）。
 GitHub側の cron はバックアップとして残す。手順は [運用ガイド.md](./運用ガイド.md) の
 「正確な時刻で投稿する（cron-job.org）」を参照。
 
