@@ -33,6 +33,8 @@ const OUT = path.join(ROOT, 'out');
 const BLOG_MAX = 2;          // 1回に出すブログ更新カードの上限（新しいほうから）
 const CARD_BG = 'solid';     // 追加カードの背景：'solid'（--bg の単色）/ 'photo'（営業案内と同じ写真）
 
+const BACKUP_LATE_LIMIT_MIN = 90; // 予備（GitHub の schedule）が予定からこの分数以上遅れて起動したら何もしない
+
 const IMG_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 const HEIC_EXT = ['.heic', '.heif'];               // iPhone写真。内部でJPEGに変換して使う
 const ALL_EXT = [...IMG_EXT, ...HEIC_EXT];
@@ -339,6 +341,33 @@ function warn(msg) {
   console.warn(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `[warn] ${msg}`);
 }
 
+// ---- 予備の定時実行（GitHub の schedule）の遅れガード ----
+
+// cron「分 時 * * *」（UTC）の、now 以前で直近の予定時刻。この形でなければ null
+function backupPlannedAt(cron, now) {
+  const m = cron.trim().match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/);
+  if (!m) return null;
+  const at = new Date(now);
+  at.setUTCHours(Number(m[2]), Number(m[1]), 0, 0);
+  if (at > now) at.setUTCDate(at.getUTCDate() - 1);
+  return at;
+}
+
+// true なら何もしない。cron が空（cron-job.org・手動実行）なら false、読めない cron は安全側で true
+export function backupTooLate(cron, now) {
+  if (!cron) return false;
+  const at = backupPlannedAt(cron, now);
+  return !at || now - at >= BACKUP_LATE_LIMIT_MIN * 60_000;
+}
+
+function backupLateMessage(cron, now) {
+  const at = backupPlannedAt(cron, now);
+  if (!at) return `予備の cron「${cron}」が読めない → 何もしない`;
+  const jst = new Date(at.getTime() + 9 * 3_600_000).toISOString().slice(11, 16);
+  const min = Math.floor((now - at) / 60_000);
+  return `予備の定時実行が予定（JST ${jst}）から${Math.floor(min / 60)}時間${min % 60}分遅れて起動 → 何もしない`;
+}
+
 // 本番：記録を見て、その朝に出すものだけ作る
 async function daily(schedule, args, shooter) {
   const s = getStatus(schedule, baseDateOf(args));
@@ -348,6 +377,16 @@ async function daily(schedule, args, shooter) {
 
   for (const f of ['story.png', 'calendar.png', 'blog-1.png', 'blog-2.png', 'posts.tsv', 'records.tsv']) {
     await rm(path.join(OUT, f), { force: true });
+  }
+
+  // 予備の定時実行が遅れすぎたら、投稿も記録もしない（夜中の投稿を防ぐ）
+  const cron = process.env.SCHEDULE_CRON;
+  const now = new Date();
+  if (backupTooLate(cron, now)) {
+    warn(backupLateMessage(cron, now));
+    await writeFile(path.join(OUT, 'posts.tsv'), '', 'utf8');
+    await writeFile(path.join(OUT, 'records.tsv'), '', 'utf8');
+    return;
   }
 
   if (!isPostingDay(schedule, s)) {
