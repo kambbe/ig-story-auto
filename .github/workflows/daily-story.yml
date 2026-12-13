@@ -33,9 +33,9 @@ jobs:
   post-story:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -79,7 +79,7 @@ jobs:
       # dry_run: 投稿せず、作った画像を成果物に上げるだけ
       - name: Upload images (dry run)
         if: inputs.dry_run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: story-images
           path: |
